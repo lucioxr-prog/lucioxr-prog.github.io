@@ -748,14 +748,20 @@
       const newScroll = host.querySelector('.table-scroll');
       if (newScroll) { newScroll.scrollTop = savedScrollTop; newScroll.scrollLeft = savedScrollLeft; }
       applyMobileEditing();
-      // Le celle sono appena create: misura tutte le altezze prima di scriverle.
+      fitCellHeights();
+      if (compact && newScroll) newScroll.scrollTop = savedScrollTop;
+      refreshFind(false);
+    }
+
+    function fitCellHeights() {
+      const host = document.getElementById('tableHost');
       const fields = Array.from(host.querySelectorAll('table.grid textarea'));
+      // Una colonna può allargarsi o restringersi: riparti dall'altezza naturale.
+      fields.forEach(field => { field.style.height = ''; });
       const heights = fields.map(field => field.scrollHeight);
       fields.forEach((field, index) => {
         field.style.height = heights[index] + 'px';
       });
-      if (compact && newScroll) newScroll.scrollTop = savedScrollTop;
-      refreshFind(false);
     }
 
     const mobileLayout = window.matchMedia('(max-width:600px)');
@@ -789,6 +795,7 @@
       });
     }
     mobileLayout.addEventListener('change', () => { if (fogli[activeTab]) renderTable(); });
+    window.addEventListener('resize', () => { if (!mobileLayout.matches) fitCellHeights(); });
 
     function toggleMobileEdit() {
       const editing = document.getElementById('app').classList.toggle('mobile-edit');
@@ -918,7 +925,10 @@
     function onColResizeEnd() {
       document.removeEventListener('mousemove', onColResizeMove);
       document.removeEventListener('mouseup', onColResizeEnd);
-      if (colResizeState) saveColWidths(fogli[activeTab]);
+      if (colResizeState) {
+        saveColWidths(fogli[activeTab]);
+        if (!mobileLayout.matches) fitCellHeights();
+      }
       colResizeState = null;
     }
 
