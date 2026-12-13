@@ -213,7 +213,18 @@
     table.grid td.vault-match{background:rgba(244,197,66,.22);}
     table.grid td.vault-current{outline:2px solid var(--accent); outline-offset:-2px;
       background:rgba(244,197,66,.42);}
-    #mobileEdit{display:none;}
+    #mobileEdit{display:inline-flex;align-items:center;}
+    #app:not(.mobile-edit) :is(.cb-mid,.cb-save,#moreBtn,#unsavedBanner .btn,
+      .sheet-menu .tab-action,.sheet-menu .menu-sep,.sheet-menu .menu-item.add){display:none;}
+    #app:not(.mobile-edit) #mobileEdit{background:#65d5a5;color:#0d251c;font-weight:600;}
+    #app:not(.mobile-edit) table.grid col:first-child{width:26px!important;}
+    #app:not(.mobile-edit) table.grid :is(.ins-btn,.row-del,.col-del,.bold-toggle,.col-resizer){display:none;}
+    #app:not(.mobile-edit) table.grid tbody td:not(.row-num){border-width:0 1px 1px 0;}
+    #app:not(.mobile-edit) table.grid tbody td:last-child{border-right-width:0;}
+    #app:not(.mobile-edit) table.grid tbody .row-num{padding-top:6px;}
+    #app:not(.mobile-edit) table.grid textarea{min-height:28px;padding:5px 6px;
+      white-space:pre;overflow:hidden;}
+    #app:not(.mobile-edit) table.grid thead input{padding:5px 6px;}
     @media screen and (max-width:600px){
       #app.wrap{--panel:#1b1f23;--panel-2:#24292e;--border:#414951;
         --text:#edf1f4;--text-dim:#b6c0c8;--accent:#a9dfbf;}
@@ -224,23 +235,13 @@
       #app .cb-sheet,#app #mobileEdit,#app .cb-save,#app .cb-icon{min-height:44px;}
       #app .cb-sheet{max-width:100%;}
       #app #sheetBtnLabel{overflow:hidden;text-overflow:ellipsis;}
-      #app #mobileEdit{display:inline-flex;align-items:center;}
       #app.mobile-edit table.grid :is(.ins-btn,.row-del,.col-del,.bold-toggle){
         min-width:30px;min-height:32px;font-size:15px;
       }
-      #app:not(.mobile-edit) .cb-save{display:none;}
       #app .vault-find{padding:2px 0;}
       #app #openVaultSearch{min-height:44px;width:100%;}
       #app .vault-find-controls{gap:3px;}
-      #app:not(.mobile-edit) table.grid col:first-child{width:26px!important;}
-      #app:not(.mobile-edit) table.grid :is(.ins-btn,.row-del,.col-del,.bold-toggle,.col-resizer){display:none;}
-      #app:not(.mobile-edit) table.grid tbody td:not(.row-num){border-width:0 1px 1px 0;}
-      #app:not(.mobile-edit) table.grid tbody td:last-child{border-right-width:0;}
       #app .table-scroll{overflow-x:auto;}
-      #app:not(.mobile-edit) table.grid tbody .row-num{padding-top:6px;}
-      #app:not(.mobile-edit) table.grid textarea{min-height:28px;padding:5px 6px;
-        white-space:pre;overflow:hidden;}
-      #app:not(.mobile-edit) table.grid thead input{padding:5px 6px;}
       #app table.grid td.vault-match{background:#253d2e;}
       #app table.grid td.vault-current{background:#33533e;outline-color:#a9dfbf;}
     }
@@ -250,8 +251,6 @@
   #app:not(.mobile-edit) .compactbar{background:transparent;border:0;padding:0;}
   #app:not(.mobile-edit) .cb-left{flex:1;}
   #app:not(.mobile-edit) .cb-sheet{width:100%;justify-content:space-between;}
-  #app:not(.mobile-edit) #moreBtn{display:none;}
-  #app:not(.mobile-edit) #mobileEdit{background:#65d5a5;color:#0d251c;font-weight:600;}
   #app:not(.mobile-edit) table.grid td.vault-match{background:#463a21;}
   #app:not(.mobile-edit) table.grid td.vault-current{outline-color:#ffd674;}
 }
@@ -285,7 +284,7 @@
       <div class="cb-right">
         <button class="cb-icon" id="moreBtn" onclick="toggleMoreMenu(event)" title="Altre azioni">&#8942;</button>
         <div id="moreMenu" class="more-menu" onclick="event.stopPropagation()"></div>
-        <button id="mobileEdit" class="btn secondary small" type="button" aria-pressed="false" onclick="toggleMobileEdit()">Modifica</button>
+        <button id="mobileEdit" class="btn secondary small" type="button" aria-pressed="false" onclick="toggleEditingMode()">Modifica</button>
         <button class="cb-save" onclick="saveFoglio()" title="Salva modifiche">&#128190; Salva</button>
         <button class="cb-icon cb-danger" onclick="lockNow()" title="Chiudi la sessione e torna al login">&#9211;</button>
       </div>
@@ -685,6 +684,7 @@
       r.disabled = !(historyRedo[idx] && historyRedo[idx].length > 0);
     }
     document.addEventListener('keydown', function(e){
+      if (!isVaultEditing()) return;
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return; // non rubare l'annulla nativo mentre scrivi
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -706,7 +706,7 @@
       const savedScrollTop = prevScroll ? prevScroll.scrollTop : 0;
       const savedScrollLeft = prevScroll ? prevScroll.scrollLeft : 0;
 
-      const compact = mobileLayout.matches && !document.getElementById('app').classList.contains('mobile-edit');
+      const compact = !isVaultEditing();
       const widths = compact ? compactColumnWidths(host, f) : f.colWidths;
       let colHtml = '<colgroup><col style="width:70px">';
       headers.forEach(function(_, c){
@@ -743,11 +743,12 @@
         html += '</tr>';
       });
       html += '</tbody></table></div>';
-      if (rows.length === 0) html += '<p style="color:var(--text-dim); font-size:13px; margin-top:10px;">Nessuna riga. Usa "+ Riga" oppure "Importa da Excel" per iniziare.</p>';
+      if (rows.length === 0) html += '<p style="color:var(--text-dim); font-size:13px; margin-top:10px;">' +
+        (compact ? 'Nessuna riga.' : 'Nessuna riga. Usa "+ Riga" oppure "Importa da Excel" per iniziare.') + '</p>';
       host.innerHTML = html;
       const newScroll = host.querySelector('.table-scroll');
       if (newScroll) { newScroll.scrollTop = savedScrollTop; newScroll.scrollLeft = savedScrollLeft; }
-      applyMobileEditing();
+      applyEditingMode(!compact);
       fitCellHeights();
       if (compact && newScroll) newScroll.scrollTop = savedScrollTop;
       refreshFind(false);
@@ -784,10 +785,13 @@
       });
     }
 
-    function applyMobileEditing() {
-      const editing = document.getElementById('app').classList.contains('mobile-edit');
+    function isVaultEditing() {
+      return document.getElementById('app').classList.contains('mobile-edit');
+    }
+
+    function applyEditingMode(editing) {
       document.querySelectorAll('#tableHost :is(input,textarea)').forEach(field => {
-        field.readOnly = mobileLayout.matches && !editing;
+        field.readOnly = !editing;
         if (field.tagName === 'TEXTAREA') {
           if (field.readOnly) field.setAttribute('wrap', 'off');
           else field.removeAttribute('wrap');
@@ -797,7 +801,7 @@
     mobileLayout.addEventListener('change', () => { if (fogli[activeTab]) renderTable(); });
     window.addEventListener('resize', () => { if (!mobileLayout.matches) fitCellHeights(); });
 
-    function toggleMobileEdit() {
+    function toggleEditingMode() {
       const editing = document.getElementById('app').classList.toggle('mobile-edit');
       const button = document.getElementById('mobileEdit');
       button.textContent = editing ? 'Fine' : 'Modifica';
@@ -1028,6 +1032,7 @@
     }
 
     function rowCtxMenu(e, r) {
+      if (!isVaultEditing()) return;
       e.preventDefault();
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Inserisci riga sopra', action: function(){ insertRowAt(r); } },
@@ -1035,6 +1040,7 @@
       ]);
     }
     function colCtxMenu(e, c) {
+      if (!isVaultEditing()) return;
       e.preventDefault();
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Inserisci colonna a sinistra', action: function(){ insertColumnAt(c); } },
