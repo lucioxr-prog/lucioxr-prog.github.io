@@ -238,8 +238,8 @@
       #app:not(.mobile-edit) table.grid tbody td:last-child{border-right-width:0;}
       #app .table-scroll{overflow-x:auto;}
       #app:not(.mobile-edit) table.grid tbody .row-num{padding-top:6px;}
-      #app:not(.mobile-edit) table.grid textarea{height:28px!important;padding:5px 6px;
-        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      #app:not(.mobile-edit) table.grid textarea{min-height:28px;padding:5px 6px;
+        white-space:pre;overflow:hidden;}
       #app:not(.mobile-edit) table.grid thead input{padding:5px 6px;}
       #app table.grid td.vault-match{background:#253d2e;}
       #app table.grid td.vault-current{background:#33533e;outline-color:#a9dfbf;}
@@ -747,15 +747,14 @@
       host.innerHTML = html;
       const newScroll = host.querySelector('.table-scroll');
       if (newScroll) { newScroll.scrollTop = savedScrollTop; newScroll.scrollLeft = savedScrollLeft; }
+      applyMobileEditing();
       // Le celle sono appena create: misura tutte le altezze prima di scriverle.
       const fields = Array.from(host.querySelectorAll('table.grid textarea'));
-      if (!mobileLayout.matches || document.getElementById('app').classList.contains('mobile-edit')) {
-        const heights = fields.map(field => field.scrollHeight);
-        fields.forEach((field, index) => {
-          field.style.height = heights[index] + 'px';
-        });
-      }
-      applyMobileEditing();
+      const heights = fields.map(field => field.scrollHeight);
+      fields.forEach((field, index) => {
+        field.style.height = heights[index] + 'px';
+      });
+      if (compact && newScroll) newScroll.scrollTop = savedScrollTop;
       refreshFind(false);
     }
 
